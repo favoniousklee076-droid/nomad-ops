@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nomad Supply Co. — Ops Console</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1B2E25">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Nomad Ops">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;700&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --sand:#E8DFC8;
+    --off-white:#F7F4EC;
+    --forest:#2B4438;
+    --forest-dark:#1B2E25;
+    --clay:#A5573B;
+    --gold:#C9A05C;
+    --charcoal:#26241F;
+    --line:#D9CFB4;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--off-white);
+    color:var(--charcoal);
+    font-family:'Public Sans', sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{
+    display:grid;
+    grid-template-columns:220px 1fr;
+    min-height:100vh;
+  }
+  @media (max-width:820px){
+    .app{grid-template-columns:1fr;}
+    .sidebar{
+      position:sticky; top:0; z-index:20;
+      display:flex; flex-direction:row; overflow-x:auto;
+      height:auto; padding:12px 14px;
+    }
+    .sidebar .brand{margin-bottom:0; margin-right:16px;}
+    .nav{flex-direction:row; gap:6px;}
+    .nav button{white-space:nowrap;}
+  }
+
+  /* Sidebar */
+  .sidebar{
+    background:var(--forest-dark);
+    color:var(--sand);
+    padding:24px 18px;
+    display:flex;
+    flex-direction:column;
+    gap:24px;
+  }
+  .brand{
+    font-family:'Fraunces', serif;
+    font-size:20px;
+    font-weight:600;
+    letter-spacing:0.01em;
+    line-height:1.25;
+    color:var(--off-white);
+  }
+  .brand span{
+    display:block;
+    font-family:'JetBrains Mono', monospace;
+    font-size:10px;
+    letter-spacing:0.18em;
+    text-transform:uppercase;
+    color:var(--gold);
+    margin-top:6px;
+  }
+  .nav{display:flex; flex-direction:column; gap:2px;}
+  .nav button{
+    all:unset;
+    cursor:pointer;
+    padding:10px 12px;
+    border-radius:6px;
+    font-size:13.5px;
+    font-weight:500;
+    color:var(--sand);
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    transition:background .15s ease;
+  }
+  .nav button:hover{background:rgba(255,255,255,0.06);}
+  .nav button.active{background:var(--forest); color:var(--off-white);}
+  .nav .count{
+    font-family:'JetBrains Mono', monospace;
+    font-size:11px;
+    background:rgba(0,0,0,0.25);
+    padding:1px 6px;
+    border-radius:20px;
+    color:var(--gold);
+  }
+  #pauseToggle{
+    background:rgba(255,255,255,0.06);
+    color:var(--sand);
+    border:1px solid rgba(255,255,255,0.15);
+    font-size:12.5px;
+    padding:8px 12px;
+  }
+  #pauseToggle:hover{background:rgba(255,255,255,0.12);}
+  #pauseToggle.paused{
+    background:rgba(201,160,92,0.15);
+    color:var(--gold);
+    border-color:rgba(201,160,92,0.4);
+  }
+  .sim-status{
+    margin-top:auto;
+    font-family:'JetBrains Mono', monospace;
+    font-size:10.5px;
+    color:#8FA79A;
+    line-height:1.6;
+    padding-top:16px;
+    border-top:1px solid rgba(255,255,255,0.1);
+  }
+  .sim-status b{color:var(--sand); font-weight:600;}
+
+  /* Main */
+  .main{padding:32px 40px; max-width:1200px; width:100%;}
+  @media (max-width:820px){ .main{padding:20px 18px;} }
+
+  .topbar{
+    display:flex; align-items:baseline; justify-content:space-between;
+    margin-bottom:24px; flex-wrap:wrap; gap:10px;
+  }
+  .topbar h1{
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    font-size:26px;
+    margin:0;
+  }
+  .topbar p{margin:2px 0 0; color:#6B6455; font-size:13.5px;}
+
+  .btn{
+    all:unset;
+    cursor:pointer;
+    font-family:'Public Sans', sans-serif;
+    font-weight:600;
+    font-size:13px;
+    padding:9px 16px;
+    border-radius:5px;
+    background:var(--forest);
+    color:var(--off-white);
+    transition:background .15s ease;
+  }
+  .btn:hover{background:var(--forest-dark);}
+  .btn.ghost{background:transparent; color:var(--forest); border:1px solid var(--line);}
+  .btn.ghost:hover{background:rgba(43,68,56,0.06);}
+  .btn.clay{background:var(--clay);}
+  .btn.clay:hover{background:#8A4531;}
+  .btn:disabled{opacity:0.45; cursor:not-allowed;}
+
+  /* Split flap ticker */
+  .ticker-wrap{
+    background:var(--forest-dark);
+    border-radius:8px;
+    padding:18px 20px;
+    margin-bottom:28px;
+    overflow:hidden;
+  }
+  .ticker-label{
+    font-family:'JetBrains Mono', monospace;
+    font-size:10.5px;
+    letter-spacing:0.16em;
+    text-transform:uppercase;
+    color:var(--gold);
+    margin-bottom:10px;
+    display:flex;
+    justify-content:space-between;
+  }
+  .ticker-row{
+    display:grid;
+    grid-template-columns:90px 1fr 100px 90px;
+    gap:14px;
+    padding:9px 0;
+    border-bottom:1px solid rgba(255,255,255,0.08);
+    font-family:'JetBrains Mono', monospace;
+    font-size:12.5px;
+    color:var(--off-white);
+    align-items:center;
+  }
+  .ticker-row:last-child{border-bottom:none;}
+  .ticker-row.new{animation:flapIn .5s ease;}
+  @keyframes flapIn{
+    0%{opacity:0; transform:translateY(-6px) scaleY(0.85); filter:blur(1px);}
+    60%{opacity:1;}
+    100%{opacity:1; transform:translateY(0) scaleY(1); filter:blur(0);}
+  }
+  .flap{
+    background:#0F1D16;
+    border-radius:3px;
+    padding:2px 6px;
+    display:inline-block;
+  }
+  .status-pill{
+    font-size:10px;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    padding:3px 8px;
+    border-radius:20px;
+    font-family:'JetBrains Mono', monospace;
+    text-align:center;
+  }
+  .status-pill.new{background:rgba(201,160,92,0.18); color:var(--gold);}
+  .status-pill.fulfilled{background:rgba(139,178,158,0.15); color:#8FCBA8;}
+
+  /* Cards / table */
+  .card{
+    background:#fff;
+    border:1px solid var(--line);
+    border-radius:8px;
+    overflow:hidden;
+    margin-bottom:24px;
+  }
+  table{width:100%; border-collapse:collapse; font-size:13.5px;}
+  th{
+    text-align:left;
+    font-family:'JetBrains Mono', monospace;
+    font-size:10.5px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color:#8A8270;
+    padding:12px 16px;
+    background:var(--sand);
+    border-bottom:1px solid var(--line);
+  }
+  td{padding:12px 16px; border-bottom:1px solid #EFEADA; vertical-align:middle;}
+  tr:last-child td{border-bottom:none;}
+  tr:hover td{background:#FBF9F2;}
+  .mono{font-family:'JetBrains Mono', monospace; font-size:12.5px;}
+  .muted{color:#8A8270;}
+
+  .empty{
+    padding:60px 20px;
+    text-align:center;
+    color:#8A8270;
+    font-size:14px;
+  }
+  .empty b{display:block; font-family:'Fraunces', serif; font-size:18px; color:var(--charcoal); margin-bottom:6px; font-weight:600;}
+
+  /* Inbox */
+  .inbox-item{
+    display:grid;
+    grid-template-columns:1fr auto;
+    padding:16px 18px;
+    border-bottom:1px solid #EFEADA;
+    cursor:pointer;
+    gap:8px;
+  }
+  .inbox-item:last-child{border-bottom:none;}
+  .inbox-item:hover{background:#FBF9F2;}
+  .inbox-item.unread{background:rgba(201,160,92,0.06);}
+  .inbox-item.unread .subj{font-weight:700;}
+  .inbox-from{font-size:12.5px; color:#6B6455; margin-bottom:2px;}
+  .subj{font-size:14px;}
+  .snippet{font-size:12.5px; color:#8A8270; margin-top:2px;}
+  .time{font-family:'JetBrains Mono', monospace; font-size:11px; color:#A39C88; white-space:nowrap;}
+  .dot{width:7px; height:7px; border-radius:50%; background:var(--clay); display:inline-block; margin-right:6px;}
+
+  .modal-backdrop{
+    position:fixed; inset:0; background:rgba(27,46,37,0.45);
+    display:flex; align-items:center; justify-content:center;
+    z-index:100; padding:20px;
+  }
+  .modal{
+    background:#fff; border-radius:10px; max-width:520px; width:100%;
+    padding:28px; max-height:80vh; overflow-y:auto;
+  }
+  .modal h3{font-family:'Fraunces', serif; margin:0 0 4px; font-size:19px;}
+  .modal .meta{font-size:12.5px; color:#8A8270; margin-bottom:16px;}
+  .modal .body{font-size:14px; line-height:1.65; white-space:pre-wrap;}
+  .modal-actions{margin-top:20px; display:flex; gap:10px; justify-content:flex-end;}
+
+  .badge-row{display:flex; gap:8px; margin-bottom:20px; flex-wrap:wrap;}
+  .stat{
+    background:#fff; border:1px solid var(--line); border-radius:8px;
+    padding:14px 18px; flex:1; min-width:130px;
+  }
+  .stat .num{font-family:'Fraunces', serif; font-size:24px; font-weight:600;}
+  .stat .lbl{font-family:'JetBrains Mono', monospace; font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:#8A8270; margin-top:2px;}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="sidebar">
+    <div class="brand">Nomad Supply Co.<span>Ops Console</span></div>
+    <div class="nav" id="nav"></div>
+    <button class="btn ghost" id="pauseToggle" style="width:100%; margin-top:4px;">Pause simulation</button>
+    <div class="sim-status" id="simStatus">Simulator: <b id="simStatusText">running</b><br>New activity every 10–25s</div>
+  </div>
+  <div class="main" id="main"></div>
+</div>
+
+<div id="modalRoot"></div>
+
+<script>
+/* ---------- Fake data generators ---------- */
+const FIRST = ["Maren","Theo","Priya","Dov","Yuki","Sana","Elin","Marcus","Farid","Nia","Ola","Tomas","Camille","Ibrahim","Rosa","Kenji","Ada","Leif","Zara","Milo"];
+const LAST = ["Voss","Adeyemi","Rahman","Lindqvist","Moreau","Castellano","Nakashima","Okafor","Byrne","Petrov","Haas","Nakamura","Dlamini","Torres","Kowalski"];
+const CITIES = ["Lisbon","Osaka","Cape Town","Reykjavik","Amman","Ubud","Ljubljana","Valparaíso","Chiang Mai","Porto","Tbilisi","Marrakesh"];
+const DOMAINS = ["mailhaven.com","driftbox.net","postcrate.io","nimbusmail.co","fieldnote.mail"];
+
+const PRODUCTS = [
+  {id:"NSC-001", name:"Packable Daypack", price:48},
+  {id:"NSC-002", name:"Travel Toiletry Roll", price:22},
+  {id:"NSC-003", name:"Compression Packing Cubes (4pk)", price:34},
+  {id:"NSC-004", name:"Anti-Theft Crossbody Sling", price:39},
+  {id:"NSC-005", name:"Portable Espresso Maker", price:45},
+  {id:"NSC-006", name:"Merino Wool Travel Socks (3pk)", price:28},
+  {id:"NSC-007", name:"Universal Travel Adapter + Charger", price:32},
+  {id:"NSC-008", name:"Foldable Water Bottle", price:18},
+  {id:"NSC-009", name:"Passport Holder + Luggage Tag Set", price:24},
+  {id:"NSC-010", name:"Do Not Disturb Eye Mask + Earplug Kit", price:16},
+];
+
+const EMAIL_TEMPLATES = [
+  {type:"order-question", subj:(p)=>`Quick question about the ${p.name}`,
+   body:(name,p)=>`Hi there,\n\nJust ordered the ${p.name} and I'm heading out in a few days — will it ship in time to arrive before I leave?\n\nThanks,\n${name}`},
+  {type:"praise", subj:()=>`Loved my last order!`,
+   body:(name)=>`Hey team,\n\nWanted to say the last order I got from you held up perfectly on a two-week trip. Already telling friends about it.\n\nBest,\n${name}`},
+  {type:"sizing", subj:(p)=>`Sizing question — ${p.name}`,
+   body:(name,p)=>`Hello,\n\nDoes the ${p.name} run true to size, or should I size up for a carry-on trip? Want to make sure it fits under the seat.\n\n${name}`},
+  {type:"shipping", subj:()=>`Where's my order?`,
+   body:(name)=>`Hi,\n\nI placed an order a few days ago and haven't seen a shipping update yet. Could you check on the status for me?\n\nThanks,\n${name}`},
+  {type:"return", subj:(p)=>`Return request — ${p.name}`,
+   body:(name,p)=>`Hello,\n\nThe ${p.name} I received doesn't quite work for my trip. Could you help me start a return?\n\n${name}`},
+];
+
+function rand(arr){return arr[Math.floor(Math.random()*arr.length)];}
+function randInt(min,max){return Math.floor(Math.random()*(max-min+1))+min;}
+function pad(n){return n.toString().padStart(4,"0");}
+
+let orderCounter = 1042;
+let custCounter = 1;
+
+function makeCustomer(){
+  const first = rand(FIRST), last = rand(LAST);
+  custCounter++;
+  return {
+    id:"CU-"+pad(custCounter),
+    name:`${first} ${last}`,
+    email:`${first.toLowerCase()}.${last.toLowerCase()}${randInt(1,99)}@${rand(DOMAINS)}`,
+    city:rand(CITIES),
+    since: new Date(Date.now() - randInt(0,200)*86400000),
+  };
+}
+
+function makeOrder(customer){
+  orderCounter++;
+  const items = [];
+  const n = randInt(1,3);
+  const used = new Set();
+  for(let i=0;i<n;i++){
+    let p = rand(PRODUCTS);
+    let tries=0;
+    while(used.has(p.id) && tries<10){p=rand(PRODUCTS); tries++;}
+    used.add(p.id);
+    items.push({...p, qty: randInt(1,2)});
+  }
+  const total = items.reduce((s,i)=>s+i.price*i.qty,0);
+  return {
+    id:"NS-"+pad(orderCounter),
+    customer,
+    items,
+    total,
+    status:"new",
+    placedAt:new Date(),
+  };
+}
+
+function makeEmail(customer, order){
+  const tmpl = rand(EMAIL_TEMPLATES);
+  const product = order ? order.items[0] : rand(PRODUCTS);
+  return {
+    id:"EM-"+Math.random().toString(36).slice(2,8),
+    from:customer.name,
+    email:customer.email,
+    subject: tmpl.subj(product),
+    body: tmpl.body(customer.name, product),
+    time:new Date(),
+    read:false,
+    orderId: order ? order.id : null,
+  };
+}
+
+/* ---------- State ---------- */
+const state = {
+  view:"feed",
+  orders:[],
+  customers:[],
+  inbox:[],
+  openEmail:null,
+  running:true,
+};
+let pendingTimer = null;
+
+// seed some initial data
+for(let i=0;i<5;i++){
+  const c = makeCustomer();
+  state.customers.push(c);
+  const o = makeOrder(c);
+  o.placedAt = new Date(Date.now() - randInt(1,5)*3600000);
+  state.orders.push(o);
+}
+for(let i=0;i<3;i++){
+  const c = rand(state.customers);
+  state.inbox.push(makeEmail(c, rand(state.orders)));
+}
+
+/* ---------- Render ---------- */
+function timeAgo(date){
+  const s = Math.floor((Date.now()-date)/1000);
+  if(s<60) return s+"s ago";
+  if(s<3600) return Math.floor(s/60)+"m ago";
+  if(s<86400) return Math.floor(s/3600)+"h ago";
+  return Math.floor(s/86400)+"d ago";
+}
+function fmtTime(date){
+  return date.toLocaleDateString(undefined,{month:"short",day:"numeric"}) + " · " + date.toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"});
+}
+
+function renderNav(){
+  const nav = document.getElementById("nav");
+  const newOrders = state.orders.filter(o=>o.status==="new").length;
+  const unread = state.inbox.filter(e=>!e.read).length;
+  const items = [
+    {id:"feed", label:"Order Feed", count:newOrders},
+    {id:"customers", label:"Customers", count:state.customers.length},
+    {id:"inbox", label:"Inbox", count:unread},
+    {id:"products", label:"Products", count:PRODUCTS.length},
+  ];
+  nav.innerHTML = items.map(it=>`
+    <button data-view="${it.id}" class="${state.view===it.id?'active':''}">
+      <span>${it.label}</span>
+      ${it.count>0?`<span class="count">${it.count}</span>`:''}
+    </button>
+  `).join("");
+  nav.querySelectorAll("button").forEach(btn=>{
+    btn.onclick = ()=>{ state.view = btn.dataset.view; renderAll(); };
+  });
+}
+
+function renderFeed(){
+  const rows = [...state.orders].sort((a,b)=>b.placedAt-a.placedAt);
+  return `
+    <div class="topbar">
+      <div><h1>Order Feed</h1><p>Live simulated orders arriving through the fake Nomad Supply Co. storefront.</p></div>
+      <button class="btn ghost" id="forceOrder">+ Simulate order now</button>
+    </div>
+    <div class="badge-row">
+      <div class="stat"><div class="num">${state.orders.filter(o=>o.status==='new').length}</div><div class="lbl">Awaiting fulfillment</div></div>
+      <div class="stat"><div class="num">${state.orders.filter(o=>o.status==='fulfilled').length}</div><div class="lbl">Fulfilled</div></div>
+      <div class="stat"><div class="num">$${state.orders.reduce((s,o)=>s+o.total,0).toFixed(0)}</div><div class="lbl">Total revenue (sim)</div></div>
+    </div>
+    <div class="ticker-wrap">
+      <div class="ticker-label"><span>Incoming — Departures Style</span><span>NOMAD SUPPLY CO.</span></div>
+      ${rows.slice(0,6).map(o=>`
+        <div class="ticker-row ${o._isNew?'new':''}">
+          <span class="flap">${o.id}</span>
+          <span>${o.customer.name} — ${o.items.map(i=>i.name).join(", ")}</span>
+          <span>$${o.total.toFixed(2)}</span>
+          <span class="status-pill ${o.status}">${o.status}</span>
+        </div>
+      `).join("")}
+    </div>
+    <div class="card">
+      <table>
+        <thead><tr><th>Order</th><th>Customer</th><th>Items</th><th>Total</th><th>Placed</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          ${rows.map(o=>`
+            <tr>
+              <td class="mono">${o.id}</td>
+              <td>${o.customer.name}<div class="muted" style="font-size:12px">${o.customer.city}</div></td>
+              <td>${o.items.map(i=>`${i.qty}× ${i.name}`).join("<br>")}</td>
+              <td class="mono">$${o.total.toFixed(2)}</td>
+              <td class="mono muted">${timeAgo(o.placedAt)}</td>
+              <td><span class="status-pill ${o.status}">${o.status}</span></td>
+              <td>${o.status==="new" ? `<button class="btn clay" data-fulfill="${o.id}">Fulfill</button>` : `<span class="muted mono" style="font-size:12px">✓ done</span>`}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderCustomers(){
+  return `
+    <div class="topbar">
+      <div><h1>Customers</h1><p>Fake customer database — order history and contact info generated for this session.</p></div>
+    </div>
+    <div class="card">
+      <table>
+        <thead><tr><th>Customer</th><th>Email</th><th>City</th><th>Orders</th><th>Customer since</th></tr></thead>
+        <tbody>
+          ${state.customers.map(c=>{
+            const orderCount = state.orders.filter(o=>o.customer.id===c.id).length;
+            return `<tr>
+              <td>${c.name}<div class="muted mono" style="font-size:11.5px">${c.id}</div></td>
+              <td class="mono">${c.email}</td>
+              <td>${c.city}</td>
+              <td class="mono">${orderCount}</td>
+              <td class="mono muted">${c.since.toLocaleDateString()}</td>
+            </tr>`;
+          }).join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderInbox(){
+  const sorted = [...state.inbox].sort((a,b)=>b.time-a.time);
+  return `
+    <div class="topbar">
+      <div><h1>Inbox</h1><p>Simulated customer emails. Click one to read and reply.</p></div>
+      <button class="btn ghost" id="forceEmail">+ Simulate email now</button>
+    </div>
+    <div class="card">
+      ${sorted.length===0? `<div class="empty"><b>Nothing yet</b>The inbox is quiet — new simulated emails will arrive automatically.</div>` :
+      sorted.map(e=>`
+        <div class="inbox-item ${e.read?'':'unread'}" data-email="${e.id}">
+          <div>
+            <div class="inbox-from">${!e.read?'<span class="dot"></span>':''}${e.from} · ${e.email}</div>
+            <div class="subj">${e.subject}</div>
+            <div class="snippet">${e.body.split(String.fromCharCode(10))[0].slice(0,70)}${e.body.length>70?'…':''}</div>
+          </div>
+          <div class="time">${fmtTime(e.time)}</div>
+        </div>
+      `).join("")}
+    </div>
+  `;
+}
+
+function renderProducts(){
+  return `
+    <div class="topbar">
+      <div><h1>Products</h1><p>Nomad Supply Co. catalog — the products fake orders are drawn from.</p></div>
+    </div>
+    <div class="card">
+      <table>
+        <thead><tr><th>SKU</th><th>Product</th><th>Price</th></tr></thead>
+        <tbody>
+          ${PRODUCTS.map(p=>`<tr><td class="mono">${p.id}</td><td>${p.name}</td><td class="mono">$${p.price.toFixed(2)}</td></tr>`).join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderModal(){
+  const root = document.getElementById("modalRoot");
+  if(!state.openEmail){ root.innerHTML=""; return; }
+  const e = state.openEmail;
+  root.innerHTML = `
+    <div class="modal-backdrop" id="backdrop">
+      <div class="modal" id="modalBody">
+        <h3>${e.subject}</h3>
+        <div class="meta">From ${e.from} &lt;${e.email}&gt; · ${fmtTime(e.time)}${e.orderId?` · re: ${e.orderId}`:''}</div>
+        <div class="body">${e.body}</div>
+        <div class="modal-actions">
+          <button class="btn ghost" id="closeModal">Close</button>
+          <button class="btn" id="markReplied">Mark as replied</button>
+        </div>
+      </div>
+    </div>
+  `;
+  document.getElementById("backdrop").onclick = (ev)=>{ if(ev.target.id==="backdrop"){ state.openEmail=null; renderModal(); } };
+  document.getElementById("closeModal").onclick = ()=>{ state.openEmail=null; renderModal(); };
+  document.getElementById("markReplied").onclick = ()=>{ state.openEmail=null; renderModal(); };
+}
+
+function renderAll(){
+  renderNav();
+  const main = document.getElementById("main");
+  if(state.view==="feed") main.innerHTML = renderFeed();
+  else if(state.view==="customers") main.innerHTML = renderCustomers();
+  else if(state.view==="inbox") main.innerHTML = renderInbox();
+  else if(state.view==="products") main.innerHTML = renderProducts();
+
+  // wire up interactive bits
+  main.querySelectorAll("[data-fulfill]").forEach(btn=>{
+    btn.onclick = ()=>{
+      const o = state.orders.find(o=>o.id===btn.dataset.fulfill);
+      if(o) o.status="fulfilled";
+      renderAll();
+    };
+  });
+  const forceOrder = document.getElementById("forceOrder");
+  if(forceOrder) forceOrder.onclick = ()=>{ spawnOrder(true); };
+  const forceEmail = document.getElementById("forceEmail");
+  if(forceEmail) forceEmail.onclick = ()=>{ spawnEmail(true); };
+  main.querySelectorAll("[data-email]").forEach(item=>{
+    item.onclick = ()=>{
+      const em = state.inbox.find(e=>e.id===item.dataset.email);
+      if(em){ em.read = true; state.openEmail = em; renderModal(); renderAll(); }
+    };
+  });
+}
+
+/* ---------- Simulation loop ---------- */
+function spawnOrder(force){
+  const useExisting = Math.random()<0.6 && state.customers.length>0;
+  const customer = useExisting ? rand(state.customers) : (state.customers.push(makeCustomer()), state.customers[state.customers.length-1]);
+  const order = makeOrder(customer);
+  order._isNew = true;
+  state.orders.unshift(order);
+  setTimeout(()=>{ order._isNew=false; }, 1200);
+  // occasionally spawn a related email
+  if(Math.random()<0.4){
+    state.inbox.unshift(makeEmail(customer, order));
+  }
+  renderAll();
+}
+function spawnEmail(force){
+  const customer = state.customers.length ? rand(state.customers) : makeCustomer();
+  const order = Math.random()<0.5 ? rand(state.orders) : null;
+  state.inbox.unshift(makeEmail(customer, order));
+  renderAll();
+}
+
+function scheduleNext(){
+  if(!state.running) return;
+  const delay = randInt(10000,25000);
+  pendingTimer = setTimeout(()=>{
+    if(!state.running) return;
+    if(Math.random()<0.55) spawnOrder(); else spawnEmail();
+    scheduleNext();
+  }, delay);
+}
+
+function setRunning(running){
+  state.running = running;
+  if(running){
+    scheduleNext();
+  } else if(pendingTimer){
+    clearTimeout(pendingTimer);
+    pendingTimer = null;
+  }
+  const btn = document.getElementById("pauseToggle");
+  const statusText = document.getElementById("simStatusText");
+  if(btn){
+    btn.textContent = running ? "Pause simulation" : "Resume simulation";
+    btn.classList.toggle("paused", !running);
+  }
+  if(statusText) statusText.textContent = running ? "running" : "paused";
+}
+
+document.getElementById("pauseToggle").onclick = ()=> setRunning(!state.running);
+
+renderAll();
+scheduleNext();
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(()=>{});
+  });
+}
+</script>
+</body>
+</html>
